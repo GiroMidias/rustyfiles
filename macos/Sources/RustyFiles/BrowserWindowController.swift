@@ -409,7 +409,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         let view: NSView?
         switch material {
         case .glass:
-            let g = NSGlassEffectView()
+            let g = SonomaSurface()
             g.style = .regular
             g.cornerRadius = Metrics.windowRadius
             view = g

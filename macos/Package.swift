@@ -12,7 +12,7 @@ let rustLib = ProcessInfo.processInfo.environment["RF_RUST_LIB"] ?? "\(repoRoot)
 
 let package = Package(
     name: "RustyFiles",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS(.v14)],
     targets: [
         // The C header UniFFI generates for the Rust core (copied in by build.sh).
         .target(name: "rf_macFFI", path: "Sources/rf_macFFI"),

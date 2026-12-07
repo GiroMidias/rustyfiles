@@ -447,14 +447,10 @@ enum Icons {
 /// In light mode it switches from `.clear` to `.regular` so dark text over it never drops
 /// into dark clear-glass refraction.
 @MainActor
-final class LensView: NSGlassEffectView {
+final class LensView: SonomaSurface {
     init(cornerRadius: CGFloat) {
         super.init(frame: .zero)
         self.cornerRadius = cornerRadius
-        // live lensing under the pointer and on press (macOS 27); use KVC selector check so macOS 26 SDK builds cleanly
-        if #available(macOS 27.0, *), responds(to: Selector(("setEffectIsInteractive:"))) {
-            setValue(true, forKey: "effectIsInteractive")
-        }
         applyAppearance()
     }
 

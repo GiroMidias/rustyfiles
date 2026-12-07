@@ -38,33 +38,12 @@ enum Updater {
         return nil
     }
 
-    static func start() {
-        // test copies (snapshots, the self-test) never look
-        let env = ProcessInfo.processInfo.environment
-        guard env["RF_SNAPSHOT"] == nil, env["RF_SELFTEST"] == nil, env["RF_NOFERRY"] == nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-            if AppSettings.autoUpdate { check(manual: false) }
-            // a file manager stays open for days; one call every two hours is well within GitHub's limit
-            timer = Timer.scheduledTimer(withTimeInterval: 2 * 3600, repeats: true) { _ in
-                MainActor.assumeIsolated { if AppSettings.autoUpdate { check(manual: false) } }
-            }
-        }
-    }
+    // The compatibility build must never install an upstream Tahoe-only release.
+    static func start() {}
 
-    /// Looks (and downloads), off the main thread. A check asked for by hand says what it found.
     static func check(manual: Bool) {
-        guard !checking else { return }
-        checking = true
-        changed()
-        let betas = AppSettings.betaUpdates
-        Task.detached(priority: .utility) {
-            let found = updateCheck(betas: betas)
-            await MainActor.run {
-                state = found
-                checking = false
-                changed()
-                if manual { tell(found) }
-            }
+        if manual {
+            tell(.failed(message: "Automatic updates are disabled in the Sonoma build."))
         }
     }
 

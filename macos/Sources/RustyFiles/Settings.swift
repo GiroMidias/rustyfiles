@@ -148,7 +148,7 @@ enum AppSettings {
     }
 
     static var material: Material {
-        get { get("material", .glass) }
+        get { get("material", .solid) }
         set { set(newValue.rawValue, "material") }
     }
 

@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${1:-release}"
-# The app runs on macOS 26 and later; the Rust core's C parts (zstd, …) must be built for it too.
-export MACOSX_DEPLOYMENT_TARGET=26.0
+# Keep the native Rust dependencies aligned with the Swift deployment target.
+export MACOSX_DEPLOYMENT_TARGET=14.0
 SWIFT_SRC=macos/Sources
 
 # rf-mac is a workspace of its own (the root workspace is the Windows app's); its build goes
@@ -42,7 +42,7 @@ BIN="$(swift build --package-path macos -c "$CONFIG" ${SWIFT_ARCH[@]+"${SWIFT_AR
 
 echo "==> Bundle"
 VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
-APP=macos/build/rustyfiles.app
+APP="macos/build/RustyFiles Sonoma.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/RustyFiles" "$APP/Contents/MacOS/RustyFiles"

@@ -496,7 +496,7 @@ final class FerryQuestions {
         p.isMovable = false
         let backdrop: NSView
         if AppSettings.isGlass {
-            let g = NSGlassEffectView()
+            let g = SonomaSurface()
             g.cornerRadius = 16
             backdrop = g
         } else {

@@ -3089,7 +3089,7 @@ final class ProgressCard {
         p.isFloatingPanel = true
         p.backgroundColor = .clear
         p.hasShadow = true
-        let glass = NSGlassEffectView(frame: p.contentView!.bounds)
+        let glass = SonomaSurface(frame: p.contentView!.bounds)
         glass.cornerRadius = 14
         glass.autoresizingMask = [.width, .height]
         let content = NSView(frame: glass.bounds)
