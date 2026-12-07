@@ -666,7 +666,8 @@ final class FileTableView: NSTableView, NSServicesMenuRequestor {
         let r = row(at: convert(event.locationInWindow, from: nil))
         guard r >= 0, let list, list.archiveIsNil else { return super.rightMouseDown(with: event) }
         if !selectedRowIndexes.contains(r) { selectRowIndexes([r], byExtendingSelection: false) }
-        if RightDrag.track(event, in: self, urls: { list.selectedURLs }) { return }
+        if RightDrag.handleItemPress(event, in: self, urls: { list.selectedURLs },
+                                     contextMenu: { menu(for: event) }) { return }
         super.rightMouseDown(with: event)
     }
 

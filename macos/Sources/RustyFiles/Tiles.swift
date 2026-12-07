@@ -346,7 +346,8 @@ final class TileCollectionView: NSCollectionView, NSServicesMenuRequestor {
             selectionIndexPaths = [at]
             delegate?.collectionView?(self, didSelectItemsAt: [at])
         }
-        if RightDrag.track(event, in: self, urls: { list.selectedURLs }) { return }
+        if RightDrag.handleItemPress(event, in: self, urls: { list.selectedURLs },
+                                     contextMenu: { menu(for: event) }) { return }
         super.rightMouseDown(with: event)
     }
 

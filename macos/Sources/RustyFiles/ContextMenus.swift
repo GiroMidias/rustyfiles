@@ -78,7 +78,10 @@ final class QuickRowView: NSView {
             let action = b.action
             button.action = { [weak self] _ in
                 self?.enclosingMenuItem?.menu?.cancelTracking()
-                DispatchQueue.main.async { action() }
+                // Don't open a confirmation or redo selection while AppKit is still tracking the menu.
+                RunLoop.main.perform(inModes: [.default]) {
+                    MainActor.assumeIsolated { action() }
+                }
             }
             button.frame = NSRect(x: 8 + CGFloat(i) * 38, y: 4, width: 36, height: 32)
             addSubview(button)

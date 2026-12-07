@@ -27,6 +27,25 @@ enum SelfTest {
         try? "hello".write(to: a.appendingPathComponent("folder/inner/note.txt"), atomically: true, encoding: .utf8)
         let um = FileUndo.shared.manager
 
+        if ProcessInfo.processInfo.environment["RF_SELFTEST_BATCH_ONLY"] == "1" {
+            var menuCalls = 0
+            check(RightDrag.finishItemPress(trackDrag: { false }, showMenu: { menuCalls += 1; return true })
+                  && menuCalls == 1, "plain right click opens the menu once")
+            check(RightDrag.finishItemPress(trackDrag: { true }, showMenu: { menuCalls += 1; return true })
+                  && menuCalls == 1, "a right drag does not open a second menu")
+            let files = ["batch-only-a", "batch-only-b"].map { b.appendingPathComponent($0) }
+            for url in files { fm.createFile(atPath: url.path, contents: Data("scratch".utf8)) }
+            let pairs = (try? FileOps.trash(files)) ?? []
+            check(pairs.count == 2 && files.allSatisfy { !fm.fileExists(atPath: $0.path) },
+                  "two scratch files move to Trash")
+            FileUndo.shared.record(.moves(pairs), title: "Batch Trash")
+            um.undo()
+            check(files.allSatisfy { (try? String(contentsOf: $0, encoding: .utf8)) == "scratch" },
+                  "undo restores both files and their contents")
+            finish(root)
+            return
+        }
+
         check(AppSettings.normalizedPackageExtension(" .APP ") == "app" && AppSettings.normalizedPackageExtension("xcodeproj") == "xcodeproj",
               "package extension entries normalize case and accept an optional leading dot")
         check([" ", ".", "..app", "bad/path", "app, bundle"].allSatisfy { AppSettings.normalizedPackageExtension($0) == nil },
@@ -156,6 +175,15 @@ enum SelfTest {
             BrowserWindow.historyDirection(for: $0) == nil
         } ?? false, "side-button down does not navigate a second time")
 
+        check(historyEvent(.rightMouseDown, button: 1).map {
+            BrowserWindow.historyDirection(for: $0) == nil
+        } ?? false, "right click is not treated as side-button navigation")
+        var contextMenuCalls = 0
+        check(RightDrag.finishItemPress(trackDrag: { false }, showMenu: { contextMenuCalls += 1; return true })
+              && contextMenuCalls == 1, "right click without a drag opens the context menu once")
+        check(RightDrag.finishItemPress(trackDrag: { true }, showMenu: { contextMenuCalls += 1; return true })
+              && contextMenuCalls == 1, "right drag does not also open the context menu")
+
         // 0c. a full folder keeps room under its last row whose right click opens the
         // folder's own menu (Open in Terminal…): the inset below the document
         let room = SwipeScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
@@ -268,6 +296,16 @@ enum SelfTest {
                     check(!fm.fileExists(atPath: b.appendingPathComponent("big.bin").path), "trash takes it away")
                     um.undo()
                     check(fm.fileExists(atPath: b.appendingPathComponent("big.bin").path), "undo trash brings it back")
+                    let multiple = ["rusty-batch-a.txt", "rusty-batch-b.txt"].map { b.appendingPathComponent($0) }
+                    for url in multiple { fm.createFile(atPath: url.path, contents: Data("batch test".utf8)) }
+                    let batch = (try? FileOps.trash(multiple)) ?? []
+                    check(batch.count == 2 && multiple.allSatisfy { !fm.fileExists(atPath: $0.path) },
+                          "multiple scratch items are moved to the Trash in a single operation")
+                    FileUndo.shared.record(.moves(batch), title: "Batch Trash")
+                    um.undo()
+                    check(multiple.allSatisfy { fm.fileExists(atPath: $0.path) },
+                          "undo restores all items from the batch")
+
                     // 7. rename and back
                     let renamed = try? FileOps.rename(b.appendingPathComponent("big.bin"), to: "huge.bin")
                     if let renamed { FileUndo.shared.record(.moves([(from: renamed, to: b.appendingPathComponent("big.bin"))]), title: "Rename") }

@@ -28,12 +28,6 @@ final class SidebarView: FlippedView {
         var ejectable = false
     }
 
-    /// A USB stick, a disc, a disk image, a server: what macOS can eject.
-    static func isEjectable(_ url: URL) -> Bool {
-        let v = try? url.resourceValues(forKeys: [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsLocalKey, .volumeIsInternalKey])
-        return v?.volumeIsEjectable == true || v?.volumeIsRemovable == true || v?.volumeIsLocal == false || v?.volumeIsInternal == false
-    }
-
     /// The folder tree's open folders (paths), kept across starts.
     private var expanded: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "treeExpanded") ?? []) {
         didSet { UserDefaults.standard.set(Array(expanded), forKey: "treeExpanded") }
@@ -170,10 +164,7 @@ final class SidebarView: FlippedView {
         bottom.items = [Item(kind: .settings, title: String(localized: "Settings"), icon: "settings", url: BrowserTab.settingsURL)]
         bottom.hasLens = false
         reload()
-        let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
-            center.addObserver(self, selector: #selector(volumesChanged), name: name, object: nil)
-        }
+        NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfMountedVolumesReady, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshEjectIndicators), name: Self.ejectStateChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfPinsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged(_:)), name: .rfSettingsChanged, object: nil)
@@ -226,25 +217,21 @@ final class SidebarView: FlippedView {
                 items += clouds.map { Item(kind: .cloud, title: $0.title, icon: "cloud", url: $0.url) }
             }
         }
-        let keys: [URLResourceKey] = [.volumeLocalizedNameKey, .volumeIsLocalKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]
-        // no .skipHiddenVolumes: macOS hides browsable volumes from that list, e.g. virtiofs
-        // shared folders (issue 1023) - filter on volumeIsBrowsable ourselves instead
-        let volumes = (fm.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: []) ?? [])
-            .filter { (try? $0.resourceValues(forKeys: [.volumeIsBrowsableKey]))?.volumeIsBrowsable ?? false }
-        if !volumes.isEmpty, AppSettings.showsSection(.drives) {
-            items.append(Item(kind: .header, title: String(localized: "Drives"), icon: "", url: nil))
-            for v in volumes where !AppSettings.hidesPlace(v) {
-                let values = try? v.resourceValues(forKeys: Set(keys))
-                let icon = values?.volumeIsLocal == false ? "server" : "hard-drive"
-                var item = Item(kind: .drive, title: values?.volumeLocalizedName ?? v.lastPathComponent, icon: icon, url: v)
-                // a usage bar under the name (red above 90 %); a server that does not answer gets none
-                if values?.volumeIsLocal != false, let total = values?.volumeTotalCapacity, total > 0, let free = values?.volumeAvailableCapacity {
-                    let used = max(total - free, 0)
-                    item.used = Double(used) / Double(total)
-                    item.space = "\(formatSize(bytes: UInt64(used))) / \(formatSize(bytes: UInt64(total)))"
+        if AppSettings.showsSection(.drives) {
+            let volumes = MountedVolumes.shared.entries.filter { !AppSettings.hidesPlace($0.url) }
+            if !volumes.isEmpty {
+                items.append(Item(kind: .header, title: String(localized: "Drives"), icon: "", url: nil))
+                for v in volumes {
+                    let icon = v.isLocal == false ? "server" : "hard-drive"
+                    var item = Item(kind: .drive, title: v.title, icon: icon, url: v.url)
+                    if v.isLocal != false, v.total > 0 {
+                        let used = max(v.total - v.plainFree, 0)
+                        item.used = Double(used) / Double(v.total)
+                        item.space = "\(formatSize(bytes: UInt64(used))) / \(formatSize(bytes: UInt64(v.total)))"
+                    }
+                    item.ejectable = v.ejectable
+                    items.append(item)
                 }
-                item.ejectable = Self.isEjectable(v)
-                items.append(item)
             }
         }
         // the folder tree (Settings › Appearance › Sidebar sections)

@@ -29,10 +29,7 @@ final class HomeView: FlippedView {
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "recentClearedAt")
             self?.reloadRecent()
         }
-        let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
-            center.addObserver(self, selector: #selector(volumesChanged), name: name, object: nil)
-        }
+        NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfMountedVolumesReady, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfPinsChanged, object: nil)
         NotificationCenter.default.addObserver(forName: .rfSettingsChanged, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated { if ["homeHidden", "tagList"].contains(AppSettings.changedKey(note)) { self?.reload() } }
@@ -117,30 +114,12 @@ final class HomeView: FlippedView {
     }
 
     static func volumes() -> [Volume] {
-        let keys: [URLResourceKey] = [
-            .volumeLocalizedNameKey, .volumeIsLocalKey, .volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsInternalKey,
-            .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
-        ]
-        // no .skipHiddenVolumes: macOS hides browsable volumes from that list, e.g. virtiofs
-        // shared folders (issue 1023) - filter on volumeIsBrowsable ourselves instead
-        let urls = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: []) ?? [])
-            .filter { (try? $0.resourceValues(forKeys: [.volumeIsBrowsableKey]))?.volumeIsBrowsable ?? false }
-        return urls.map { url in
-            let v = try? url.resourceValues(forKeys: Set(keys))
-            let icon: String
-            if v?.volumeIsLocal == false {
-                icon = "network"
-            } else if v?.volumeIsRemovable == true || v?.volumeIsEjectable == true || v?.volumeIsInternal == false {
-                icon = "usb"
-            } else {
-                icon = "hard-drive"
-            }
-            let total = Int64(v?.volumeTotalCapacity ?? 0)
-            let free = v.map(freeBytes) ?? 0
-            let used: Double? = total > 0 ? 1 - Double(free) / Double(total) : nil
-            let detail = total > 0
-                ? String(localized: "\(formatSize(bytes: UInt64(max(free, 0)))) free / \(formatSize(bytes: UInt64(total)))") : ""
-            return Volume(title: v?.volumeLocalizedName ?? url.lastPathComponent, icon: icon, url: url, used: used, detail: detail)
+        MountedVolumes.shared.entries.map { v in
+            let icon = v.isLocal == false ? "network" : (v.ejectable ? "usb" : "hard-drive")
+            let used: Double? = v.total > 0 ? 1 - Double(v.free) / Double(v.total) : nil
+            let detail = v.total > 0
+                ? String(localized: "\(formatSize(bytes: UInt64(max(v.free, 0)))) free / \(formatSize(bytes: UInt64(v.total)))") : ""
+            return Volume(title: v.title, icon: icon, url: v.url, used: used, detail: detail)
         }
     }
 

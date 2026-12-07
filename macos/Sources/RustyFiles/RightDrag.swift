@@ -35,6 +35,23 @@ enum RightDrag {
         return false
     }
 
+    /// A plain click may have consumed the rightMouseUp while watching for a drag.
+    /// Present the menu explicitly at the click instead of re-dispatching an old mouse-down.
+    static func finishItemPress(trackDrag: () -> Bool, showMenu: () -> Bool) -> Bool {
+        if trackDrag() { return true }
+        return showMenu()
+    }
+
+    static func handleItemPress(_ event: NSEvent, in view: NSView, urls: () -> [URL],
+                                contextMenu: () -> NSMenu?) -> Bool {
+        finishItemPress(trackDrag: { track(event, in: view, urls: urls) }, showMenu: {
+            guard let menu = contextMenu() else { return false }
+            let point = view.convert(event.locationInWindow, from: nil)
+            menu.popUp(positioning: nil, at: point, in: view)
+            return true
+        })
+    }
+
     final class Source: NSObject, NSDraggingSource {
         static let shared = Source()
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
