@@ -147,6 +147,33 @@ final class RootView: FlippedView {
     }
 }
 
+/// Handles auxiliary history buttons before list, grid, or sidebar views route mouse events.
+@MainActor
+final class BrowserWindow: NSWindow {
+    enum HistoryDirection { case back, forward }
+
+    var onHistoryButton: ((HistoryDirection) -> Void)?
+
+    static func historyDirection(for event: NSEvent) -> HistoryDirection? {
+        // Cocoa numbers its buttons from zero: left/right/middle are 0/1/2.
+        // The standard fourth and fifth buttons are Back and Forward.
+        guard event.type == .otherMouseUp else { return nil }
+        switch event.buttonNumber {
+        case 3: return .back
+        case 4: return .forward
+        default: return nil
+        }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if attachedSheet == nil, let direction = Self.historyDirection(for: event), let onHistoryButton {
+            onHistoryButton(direction)
+            return
+        }
+        super.sendEvent(event)
+    }
+}
+
 /// A browser window laid out as rustyfiles on Windows: title bar with tabs, navigation row,
 /// sidebar, and the content card.
 @MainActor
@@ -208,7 +235,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     var current: URL { tab.url }
 
     init(url: URL, selecting name: String? = nil) {
-        let window = NSWindow(
+        let window = BrowserWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
@@ -222,6 +249,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.toolbarStyle = .unifiedCompact
         window.minSize = NSSize(width: 720, height: 420)
         super.init(window: window)
+        window.onHistoryButton = { [weak self] direction in
+            switch direction {
+            case .back: self?.goBack(nil)
+            case .forward: self?.goForward(nil)
+            }
+        }
 
         let frame = FlippedView()
         frameView = frame

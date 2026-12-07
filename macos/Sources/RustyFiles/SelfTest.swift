@@ -133,6 +133,29 @@ enum SelfTest {
         scroll(sv, ended, dx: 0)
         check(swiped.isEmpty, "a short sideways nudge is not a swipe")
 
+        // Side buttons act once per click and do not take over other buttons.
+        func historyEvent(_ type: CGEventType, button: Int64) -> NSEvent? {
+            guard let cg = CGEvent(mouseEventSource: nil, mouseType: type,
+                                   mouseCursorPosition: .zero, mouseButton: .center) else { return nil }
+            cg.setIntegerValueField(.mouseEventButtonNumber, value: button)
+            return NSEvent(cgEvent: cg)
+        }
+        let mouse = BrowserWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                                  styleMask: [.borderless], backing: .buffered, defer: true)
+        var mouseHistory: [BrowserWindow.HistoryDirection] = []
+        mouse.onHistoryButton = { mouseHistory.append($0) }
+        for button in [Int64(3), 4] {
+            if let e = historyEvent(.otherMouseUp, button: button) { mouse.sendEvent(e) }
+        }
+        check(mouseHistory == [.back, .forward], "side mouse buttons route to Back and Forward")
+        check([Int64(2), 5].allSatisfy { b in
+            guard let e = historyEvent(.otherMouseUp, button: b) else { return false }
+            return BrowserWindow.historyDirection(for: e) == nil
+        }, "middle and extra mouse buttons are not history commands")
+        check(historyEvent(.otherMouseDown, button: 3).map {
+            BrowserWindow.historyDirection(for: $0) == nil
+        } ?? false, "side-button down does not navigate a second time")
+
         // 0c. a full folder keeps room under its last row whose right click opens the
         // folder's own menu (Open in Terminal…): the inset below the document
         let room = SwipeScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
