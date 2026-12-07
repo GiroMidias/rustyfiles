@@ -29,8 +29,15 @@ if [ "${RF_UNIVERSAL:-0}" = 1 ]; then
 fi
 
 echo "==> Swift bindings"
-cargo run -q --release "${RF_MAC[@]}" --bin uniffi-bindgen -- generate \
-    --library target/mac/release/librf_mac.dylib --language swift --out-dir target/mac/uniffi-swift
+# Generate from rf-mac, not the Windows workspace. Its exports do not use external
+# UniFFI types, so do not resolve dependencies for unrelated platforms.
+REPO="$PWD"
+(
+    cd crates/rf-mac
+    cargo run -q --release --target-dir "$REPO/target/mac" --bin uniffi-bindgen -- generate \
+        --metadata-no-deps --no-format --library "$REPO/target/mac/release/librf_mac.dylib" \
+        --language swift --out-dir "$REPO/target/mac/uniffi-swift"
+)
 mkdir -p "$SWIFT_SRC/RustyFiles/Generated" "$SWIFT_SRC/rf_macFFI/include"
 cp target/mac/uniffi-swift/rf_mac.swift "$SWIFT_SRC/RustyFiles/Generated/RustCore.swift"
 cp target/mac/uniffi-swift/rf_macFFI.h "$SWIFT_SRC/rf_macFFI/include/rf_macFFI.h"
